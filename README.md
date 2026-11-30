@@ -91,17 +91,23 @@ After running either option, `hosts.txt` is created in the current directory.
 ### Add adlist via URL
 
 ```routeros
-/ip/dns/adlist add url=https://raw.githubusercontent.com/ryxpace/adblock2mikrotik/refs/heads/main/hosts.txt ssl-verify=no
+/ip/dns/adlist/add url=https://raw.githubusercontent.com/ryxpace/adblock2mikrotik/refs/heads/main/hosts.txt
+/ip/dns/adlist/print
 ```
 
-### Optional: enable SSL verification
+`ssl-verify` defaults to `yes`, so the router checks the GitHub certificate
+against its built-in trust store. `name-count` in the print output should
+be greater than zero.
 
-If you want to use `ssl-verify=yes`, you can download and import [CA certificates](https://curl.se/docs/caextract.html) using the following commands:
+If the import fails, check router time (NTP) and run
+`/log/print where topics~"dns"`. Only use a private CA or `ssl-verify=no`
+for a private mirror with a self-signed certificate.
+
+If you already added this list with `ssl-verify=no`, enable verification on
+the existing entry:
 
 ```routeros
-/tool fetch url=https://curl.se/ca/cacert.pem
-/certificate import file-name=cacert.pem passphrase=""
-/ip/dns/adlist add url=https://raw.githubusercontent.com/ryxpace/adblock2mikrotik/refs/heads/main/hosts.txt ssl-verify=yes
+/ip/dns/adlist/set [find where url~"adblock2mikrotik"] ssl-verify=yes
 ```
 
 See also the official MikroTik documentation:
