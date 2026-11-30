@@ -89,6 +89,82 @@ def test_load_config_file_not_found(
     assert result == DEFAULT_URLS
     captured = capsys.readouterr()
     assert "not found" in captured.out
+    assert str(default_config) in captured.out
+    assert "2 sources" in captured.out
+
+
+def test_main_requires_explicit_config_path_in_strict_mode(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Strict mode aborts before config lookup, fetch, or write without an argument."""
+    monkeypatch.setenv("REQUIRE_CONFIG_PATH", "1")
+
+    with (
+        patch("sys.argv", ["convert_to_hosts.py"]),
+        patch("convert_to_hosts.load_config") as mock_load_config,
+        patch("convert_to_hosts.fetch_rules") as mock_fetch_rules,
+        patch("pathlib.Path.open", new_callable=mock_open) as mock_file,
+    ):
+        with pytest.raises(SystemExit) as excinfo:
+            convert_to_hosts.main()
+
+    assert excinfo.value.code == 1
+    mock_load_config.assert_not_called()
+    mock_fetch_rules.assert_not_called()
+    mock_file.assert_not_called()
+    assert "explicit config path" in capsys.readouterr().err
+
+
+def test_main_rejects_blank_config_path_in_strict_mode(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Strict mode rejects an empty argument before config lookup or fetch."""
+    monkeypatch.setenv("REQUIRE_CONFIG_PATH", "1")
+
+    with (
+        patch("sys.argv", ["convert_to_hosts.py", ""]),
+        patch("convert_to_hosts.load_config") as mock_load_config,
+        patch("convert_to_hosts.fetch_rules") as mock_fetch_rules,
+        patch("pathlib.Path.open", new_callable=mock_open) as mock_file,
+    ):
+        with pytest.raises(SystemExit) as excinfo:
+            convert_to_hosts.main()
+
+    assert excinfo.value.code == 1
+    mock_load_config.assert_not_called()
+    mock_fetch_rules.assert_not_called()
+    mock_file.assert_not_called()
+    assert "explicit config path" in capsys.readouterr().err
+
+
+@patch("convert_to_hosts.fetch_rules")
+@patch("convert_to_hosts.load_config")
+@patch("pathlib.Path.replace")
+@patch("pathlib.Path.open", new_callable=mock_open)
+def test_main_strict_mode_with_explicit_path_writes_output(
+    mock_file: MagicMock,
+    mock_replace: MagicMock,
+    mock_load_config: MagicMock,
+    mock_fetch_rules: MagicMock,
+) -> None:
+    """Strict mode still runs when CI passes an explicit config path."""
+    mock_load_config.return_value = ["https://example.com/list.txt"]
+    mock_fetch_rules.return_value = (["||ads.example.com^"], 0.1)
+
+    with (
+        patch.dict(os.environ, {"REQUIRE_CONFIG_PATH": "1"}),
+        patch("sys.argv", ["convert_to_hosts.py", "config.toml"]),
+    ):
+        convert_to_hosts.main()
+
+    mock_load_config.assert_called_once_with("config.toml")
+    mock_fetch_rules.assert_called_once_with("https://example.com/list.txt")
+    mock_file.assert_called_once_with("w", encoding="utf-8")
+    mock_replace.assert_called_once_with(convert_to_hosts._get_output_file())
+    written_text = "".join(call.args[0] for call in mock_file().write.call_args_list)
+    assert "0.0.0.0 ads.example.com" in written_text
 
 
 def test_load_config_reads_urls(tmp_path: Path) -> None:

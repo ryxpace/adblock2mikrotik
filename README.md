@@ -139,6 +139,8 @@ uv run convert_to_hosts.py [config.toml]
 
 The script loads sources from the given config file, or `config.toml` in the current working directory when no argument is passed. If that file does not exist, it falls back to `config.toml.example`, bundled alongside the script. If `config.toml` exists but has no usable `[sources] urls` (malformed TOML, a value that isn't a list of URL strings, or an empty list), the script reports an error and exits with a non-zero status without writing `hosts.txt`: a typo in your own config is never silently replaced by the defaults. The same applies if the bundled fallback is itself unusable.
 
+CI sets `REQUIRE_CONFIG_PATH=1`, so scheduled runs must pass a config path; local no-arg runs keep the fallback described above.
+
 > [!NOTE]
 > `config.toml.example` must stay in the same directory as `convert_to_hosts.py`. It's the built-in fallback, not just documentation.
 

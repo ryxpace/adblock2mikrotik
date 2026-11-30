@@ -118,10 +118,6 @@ def load_config(config_file: str | Path = "config.toml") -> list[str]:
         )
         return []
 
-    print(
-        f"\nNote: {config_file} not found, using default sources from {_DEFAULT_CONFIG_FILE.name}"
-    )
-
     default_urls = _read_source_urls(_DEFAULT_CONFIG_FILE)
     if not default_urls:
         print(
@@ -130,7 +126,8 @@ def load_config(config_file: str | Path = "config.toml") -> list[str]:
         return []
 
     print(
-        f"Loaded {len(default_urls)} default sources from {_DEFAULT_CONFIG_FILE.name}"
+        f"\nNote: {config_file} not found, using default sources from "
+        f"{_DEFAULT_CONFIG_FILE} ({len(default_urls)} sources)."
     )
     return default_urls
 
@@ -314,6 +311,12 @@ def write_output(
 
 def main() -> None:
     start_time = time.monotonic()
+    if os.environ.get("REQUIRE_CONFIG_PATH") == "1" and (
+        len(sys.argv) < 2 or not sys.argv[1].strip()
+    ):
+        print("Error: an explicit config path is required.", file=sys.stderr)
+        raise SystemExit(1)
+
     config_file = sys.argv[1] if len(sys.argv) > 1 else "config.toml"
     urls = load_config(config_file)
 

@@ -141,6 +141,8 @@ jobs:
         run: uv sync
 
       - name: Run conversion script
+        env:
+          REQUIRE_CONFIG_PATH: "1"
         run: uv run convert_to_hosts.py .github/config.toml
 
       - name: Commit and push hosts.txt
