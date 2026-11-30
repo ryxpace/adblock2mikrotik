@@ -585,10 +585,12 @@ def test_main_no_sources_exits_before_conversion(
         ("||example.com^$third-party", "example.com"),
         ("||example.com^  # comment", "example.com"),
         ("||Sub.DomAIN.ExAmPlE.cOm^", "sub.domain.example.com"),
+        ("0.0.0.0 example.com", "example.com"),
+        ("example.com", "example.com"),
     ],
 )
 def test_extract_domain_valid(rule: str, expected: str) -> None:
-    """Test extraction of valid domains from AdBlock rules."""
+    """Test extraction of valid domains from documented input formats."""
     assert convert_to_hosts.extract_domain(rule) == expected
 
 
