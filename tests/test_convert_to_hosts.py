@@ -407,6 +407,38 @@ def test_main_partial_source_failure_exits_nonzero(
 @patch("convert_to_hosts.fetch_rules")
 @patch("convert_to_hosts.load_config")
 @patch("pathlib.Path.open", new_callable=mock_open)
+def test_main_source_with_no_valid_domains_fails_the_run(
+    mock_file: MagicMock,
+    mock_load_config: MagicMock,
+    mock_fetch_rules: MagicMock,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A source that answers with lines but no supported rules must fail the run.
+
+    Otherwise the other sources publish a narrower list and CI stays green.
+    """
+    bad_url = "https://example.com/challenge.txt"
+    good_url = "https://example.com/good.txt"
+    mock_load_config.return_value = [bad_url, good_url]
+    mock_fetch_rules.side_effect = lambda url: (
+        (["<html>Access denied</html>", "Please enable JavaScript"], 0.1)
+        if url == bad_url
+        else (["||good.example^"], 0.1)
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        convert_to_hosts.main()
+
+    assert excinfo.value.code == 1
+    mock_file.assert_not_called()
+    captured = capsys.readouterr().out
+    assert bad_url in captured
+    assert "no valid domains" in captured
+
+
+@patch("convert_to_hosts.fetch_rules")
+@patch("convert_to_hosts.load_config")
+@patch("pathlib.Path.open", new_callable=mock_open)
 def test_main_no_valid_rules_exits_nonzero(
     mock_file: MagicMock,
     mock_load_config: MagicMock,
@@ -431,7 +463,7 @@ def test_main_no_valid_rules_exits_nonzero(
 
     assert excinfo.value.code == 1
     mock_file.assert_not_called()
-    assert "no valid rules" in capsys.readouterr().out
+    assert "no valid domains" in capsys.readouterr().out
 
 
 @patch("convert_to_hosts.load_config")

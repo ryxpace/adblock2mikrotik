@@ -368,27 +368,31 @@ def main() -> None:
     # Stage 2: Sequential processing and deduplication strictly in order of config (urls)
     print("\nConverting and deduplicating...")
 
+    empty_sources: list[str] = []
     for url in urls:
         converted = []
+        valid_count = 0
         for rule in raw_results[url]:
             domain = extract_domain(rule)
-            if domain and domain not in unique_domains:
-                unique_domains.add(domain)
-                converted.append(domain)
+            if domain:
+                valid_count += 1
+                if domain not in unique_domains:
+                    unique_domains.add(domain)
+                    converted.append(domain)
 
+        if not valid_count:
+            empty_sources.append(url)
         source_data[url] = converted
         # raw results for this source are no longer needed once converted
         del raw_results[url]
 
         print(f"  - {_source_name(url)}: {len(converted):,} unique domains")
 
-    if not unique_domains:
-        # Every source answered, but none contained a supported ||domain^ rule:
-        # nothing to write, and exiting 0 would report success while leaving the
-        # previously published hosts.txt in place indefinitely.
+    if empty_sources:
         print(
-            "Error: no valid rules were converted from any source "
-            "(sources empty or in an unsupported format)."
+            f"\nError: {len(empty_sources)} of {len(urls)} source(s) returned "
+            f"no valid domains ({', '.join(empty_sources)}). "
+            "No partial list will be published."
         )
         raise SystemExit(1)
 

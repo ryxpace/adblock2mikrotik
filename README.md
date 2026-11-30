@@ -40,7 +40,7 @@ uv run convert_to_hosts.py .github/config.toml
 - Validates domains against RFC label rules (rejects double-dots, leading/trailing hyphens)
 - Pre-filters comments and empty lines for efficiency
 - Writes `hosts.txt` atomically. A failed or interrupted run keeps the previous file intact
-- Exits non-zero and writes no file if any configured source fails to fetch or if the result would be empty, so only a complete list gets published
+- Exits non-zero and writes no file if any configured source fails to fetch, yields no valid domains, or if the result would be empty, so only a complete list gets published
 - Compatible with RouterOS 7.15+
 
 ## Usage
