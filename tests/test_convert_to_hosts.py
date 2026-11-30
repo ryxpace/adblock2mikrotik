@@ -104,7 +104,7 @@ def test_main_requires_explicit_config_path_in_strict_mode(
         patch("sys.argv", ["convert_to_hosts.py"]),
         patch("convert_to_hosts.load_config") as mock_load_config,
         patch("convert_to_hosts.fetch_rules") as mock_fetch_rules,
-        patch("pathlib.Path.open", new_callable=mock_open) as mock_file,
+        patch("convert_to_hosts.os.fdopen", new_callable=mock_open) as mock_file,
     ):
         with pytest.raises(SystemExit) as excinfo:
             convert_to_hosts.main()
@@ -127,7 +127,7 @@ def test_main_rejects_blank_config_path_in_strict_mode(
         patch("sys.argv", ["convert_to_hosts.py", ""]),
         patch("convert_to_hosts.load_config") as mock_load_config,
         patch("convert_to_hosts.fetch_rules") as mock_fetch_rules,
-        patch("pathlib.Path.open", new_callable=mock_open) as mock_file,
+        patch("convert_to_hosts.os.fdopen", new_callable=mock_open) as mock_file,
     ):
         with pytest.raises(SystemExit) as excinfo:
             convert_to_hosts.main()
@@ -139,15 +139,19 @@ def test_main_rejects_blank_config_path_in_strict_mode(
     assert "explicit config path" in capsys.readouterr().err
 
 
+@patch("convert_to_hosts.os.fchmod")
+@patch("convert_to_hosts.tempfile.mkstemp", return_value=(123, "stub.tmp"))
 @patch("convert_to_hosts.fetch_rules")
 @patch("convert_to_hosts.load_config")
 @patch("pathlib.Path.replace")
-@patch("pathlib.Path.open", new_callable=mock_open)
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
 def test_main_strict_mode_with_explicit_path_writes_output(
     mock_file: MagicMock,
     mock_replace: MagicMock,
     mock_load_config: MagicMock,
     mock_fetch_rules: MagicMock,
+    mock_mkstemp: MagicMock,
+    mock_fchmod: MagicMock,
 ) -> None:
     """Strict mode still runs when CI passes an explicit config path."""
     mock_load_config.return_value = ["https://example.com/list.txt"]
@@ -161,7 +165,7 @@ def test_main_strict_mode_with_explicit_path_writes_output(
 
     mock_load_config.assert_called_once_with("config.toml")
     mock_fetch_rules.assert_called_once_with("https://example.com/list.txt")
-    mock_file.assert_called_once_with("w", encoding="utf-8")
+    assert mock_file.call_count == 1
     mock_replace.assert_called_once_with(convert_to_hosts._get_output_file())
     written_text = "".join(call.args[0] for call in mock_file().write.call_args_list)
     assert "0.0.0.0 ads.example.com" in written_text
@@ -323,15 +327,19 @@ def test_source_name() -> None:
 # ---------------------------------------------------------------------------
 
 
+@patch("convert_to_hosts.os.fchmod")
+@patch("convert_to_hosts.tempfile.mkstemp", return_value=(123, "stub.tmp"))
 @patch("convert_to_hosts.fetch_rules")
 @patch("convert_to_hosts.load_config")
 @patch("pathlib.Path.replace")
-@patch("pathlib.Path.open", new_callable=mock_open)
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
 def test_main(
     mock_file: MagicMock,
     mock_replace: MagicMock,
     mock_load_config: MagicMock,
     mock_fetch_rules: MagicMock,
+    mock_mkstemp: MagicMock,
+    mock_fchmod: MagicMock,
 ) -> None:
     """Test main orchestration: fetch, convert, deduplicate, and write to file."""
     mock_load_config.return_value = DEFAULT_URLS
@@ -348,8 +356,8 @@ def test_main(
 
     convert_to_hosts.main()
 
-    # Verify that the file was opened for writing via pathlib (the temp file)
-    mock_file.assert_called_once_with("w", encoding="utf-8")
+    # Verify that the private staging file was opened for writing once
+    assert mock_file.call_count == 1
 
     # Verify the temp file was atomically moved into place over the real output file
     mock_replace.assert_called_once_with(convert_to_hosts._get_output_file())
@@ -372,15 +380,19 @@ def test_main(
     )
 
 
+@patch("convert_to_hosts.os.fchmod")
+@patch("convert_to_hosts.tempfile.mkstemp", return_value=(123, "stub.tmp"))
 @patch("convert_to_hosts.fetch_rules")
 @patch("convert_to_hosts.load_config")
 @patch("pathlib.Path.replace")
-@patch("pathlib.Path.open", new_callable=mock_open)
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
 def test_main_distinct_unique_domains_per_source(
     mock_file: MagicMock,
     mock_replace: MagicMock,
     mock_load_config: MagicMock,
     mock_fetch_rules: MagicMock,
+    mock_mkstemp: MagicMock,
+    mock_fchmod: MagicMock,
 ) -> None:
     """Each source can contribute genuinely different unique domains — not just
     "first source has everything, the rest are 0", as in test_main.
@@ -427,7 +439,7 @@ def test_main_distinct_unique_domains_per_source(
 )
 @patch("convert_to_hosts.fetch_rules")
 @patch("convert_to_hosts.load_config")
-@patch("pathlib.Path.open", new_callable=mock_open)
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
 def test_main_unfetchable_source_fails_the_run(
     mock_file: MagicMock,
     mock_load_config: MagicMock,
@@ -453,7 +465,7 @@ def test_main_unfetchable_source_fails_the_run(
 
 @patch("convert_to_hosts.fetch_rules")
 @patch("convert_to_hosts.load_config")
-@patch("pathlib.Path.open", new_callable=mock_open)
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
 def test_main_partial_source_failure_exits_nonzero(
     mock_file: MagicMock,
     mock_load_config: MagicMock,
@@ -482,7 +494,7 @@ def test_main_partial_source_failure_exits_nonzero(
 
 @patch("convert_to_hosts.fetch_rules")
 @patch("convert_to_hosts.load_config")
-@patch("pathlib.Path.open", new_callable=mock_open)
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
 def test_main_source_with_no_valid_domains_fails_the_run(
     mock_file: MagicMock,
     mock_load_config: MagicMock,
@@ -514,7 +526,7 @@ def test_main_source_with_no_valid_domains_fails_the_run(
 
 @patch("convert_to_hosts.fetch_rules")
 @patch("convert_to_hosts.load_config")
-@patch("pathlib.Path.open", new_callable=mock_open)
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
 def test_main_no_valid_rules_exits_nonzero(
     mock_file: MagicMock,
     mock_load_config: MagicMock,
@@ -544,7 +556,7 @@ def test_main_no_valid_rules_exits_nonzero(
 
 @patch("convert_to_hosts.load_config")
 @patch("convert_to_hosts.fetch_rules")
-@patch("pathlib.Path.open", new_callable=mock_open)
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
 def test_main_no_sources_exits_before_conversion(
     mock_file: MagicMock,
     mock_fetch_rules: MagicMock,
@@ -633,6 +645,39 @@ def test_write_output_no_leftover_temp_file(tmp_path: Path) -> None:
     assert list(tmp_path.glob(".*.tmp")) == []
 
 
+def test_write_output_is_world_readable(tmp_path: Path) -> None:
+    """Published hosts.txt keeps a mode readable by other local users."""
+    output_file = tmp_path / "hosts.txt"
+    source_data = {"https://example.com/list.txt": ["example.com"]}
+
+    convert_to_hosts.write_output(output_file, source_data, 1)
+
+    assert output_file.stat().st_mode & 0o777 == 0o644
+
+
+def test_write_output_uses_private_temp_file_per_run(tmp_path: Path) -> None:
+    """Each write stages in a different temp file, so overlapping runs cannot collide."""
+    output_file = tmp_path / "hosts.txt"
+    source_data = {"https://example.com/list.txt": ["example.com"]}
+    real_replace = Path.replace
+    staged_paths: list[Path] = []
+
+    def record_replace(self: Path, target: Path) -> Path:
+        staged_paths.append(self)
+        return real_replace(self, target)
+
+    with patch.object(Path, "replace", autospec=True, side_effect=record_replace):
+        convert_to_hosts.write_output(output_file, source_data, 1)
+        first_content = output_file.read_text()
+        convert_to_hosts.write_output(output_file, source_data, 1)
+        second_content = output_file.read_text()
+
+    assert len(staged_paths) == 2
+    assert staged_paths[0] != staged_paths[1]
+    assert "0.0.0.0 example.com" in first_content
+    assert "0.0.0.0 example.com" in second_content
+
+
 def test_write_output_preserves_existing_file_on_failure(tmp_path: Path) -> None:
     """If writing fails mid-way, the original output_file must be left untouched
     and the temporary file must be cleaned up (no partial/corrupt file visible)."""
@@ -640,7 +685,7 @@ def test_write_output_preserves_existing_file_on_failure(tmp_path: Path) -> None
     output_file.write_text("previous good content\n")
     source_data = {"https://example.com/list.txt": ["example.com"]}
 
-    with patch("pathlib.Path.open", side_effect=OSError("disk full")):
+    with patch("convert_to_hosts.os.fdopen", side_effect=OSError("disk full")):
         with pytest.raises(OSError, match="disk full"):
             convert_to_hosts.write_output(output_file, source_data, 1)
 

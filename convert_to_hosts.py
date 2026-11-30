@@ -1,6 +1,7 @@
 import os
 import re
 import sys
+import tempfile
 import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -284,10 +285,17 @@ def write_output(
         "#\n"
     )
 
-    tmp_file = output_file.with_name(f".{output_file.name}.tmp")
+    fd, tmp_name = tempfile.mkstemp(
+        dir=output_file.parent,
+        prefix=f".{output_file.name}.",
+        suffix=".tmp",
+    )
+    tmp_file = Path(tmp_name)
+    # mkstemp creates 0600; keep the published list readable as before.
+    os.fchmod(fd, 0o644)
 
     try:
-        with tmp_file.open("w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(header)
 
             first = True
