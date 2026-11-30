@@ -188,46 +188,47 @@ def fetch_rules(url: str) -> tuple[list[str], float]:
     return [], elapsed
 
 
-def extract_domain(rule: str) -> str | None:
-    """Extract and validate domain from AdBlock-style rule.
+def extract_domains(rule: str) -> list[str]:
+    """Extract and validate domains from a rule.
 
-    Transforms AdBlock/uBlock Origin rules (e.g., "||example.com^") into a
-    clean domain string. Strips trailing comments, modifiers ($third-party),
-    and whitespace. Rejects domains that fail RFC 1123 validation.
+    Transforms documented rule formats into zero or more clean domain strings.
+    Strips trailing comments and whitespace. A hosts line may carry several
+    domains. Rejects domains that fail RFC 1123 validation.
 
     Args:
-        rule: Raw AdBlock rule string, may include comments or modifiers.
+        rule: Raw rule string, may include comments or modifiers.
 
     Returns:
-        Lowercase domain string (e.g., "example.com") for valid rules,
-        or None if the rule is invalid, empty, or unsupported.
+        Lowercase domains for valid rules, or an empty list if none are valid.
 
     Examples:
-        >>> extract_domain("||example.com^")
-        "example.com"
-        >>> extract_domain("||ads.google.com^$third-party")
-        "ads.google.com"
-        >>> extract_domain("||invalid_domain^")
-        None
+        >>> extract_domains("||example.com^")
+        ["example.com"]
+        >>> extract_domains("||ads.google.com^$third-party")
+        ["ads.google.com"]
+        >>> extract_domains("0.0.0.0 a.example.com b.example.com")
+        ["a.example.com", "b.example.com"]
+        >>> extract_domains("||invalid_domain^")
+        []
     """
 
     rule = rule.split("#", 1)[0].strip()
     if not rule:
-        return None
+        return []
 
-    if rule.startswith("0.0.0.0 "):
-        domain = rule[8:].strip()
-        if _DOMAIN_RE.match(domain):
-            return domain.lower()
+    parts = rule.split()
+    if parts[0] == "0.0.0.0":
+        return [d.lower() for d in parts[1:] if _DOMAIN_RE.match(d)]
 
     if rule.startswith("||") and "^" in rule:
         domain = rule[2:].split("^")[0]
         if _DOMAIN_RE.match(domain):
-            return domain.lower()
+            return [domain.lower()]
+        return []
 
     if _DOMAIN_RE.match(rule):
-        return rule.lower()
-    return None
+        return [rule.lower()]
+    return []
 
 
 def write_output(
@@ -384,12 +385,13 @@ def main() -> None:
         converted = []
         valid_count = 0
         for rule in raw_results[url]:
-            domain = extract_domain(rule)
-            if domain:
+            domains = extract_domains(rule)
+            if domains:
                 valid_count += 1
-                if domain not in unique_domains:
-                    unique_domains.add(domain)
-                    converted.append(domain)
+                for domain in domains:
+                    if domain not in unique_domains:
+                        unique_domains.add(domain)
+                        converted.append(domain)
 
         if not valid_count:
             empty_sources.append(url)

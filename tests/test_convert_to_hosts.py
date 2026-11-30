@@ -171,6 +171,34 @@ def test_main_strict_mode_with_explicit_path_writes_output(
     assert "0.0.0.0 ads.example.com" in written_text
 
 
+@patch("convert_to_hosts.os.fchmod")
+@patch("convert_to_hosts.tempfile.mkstemp", return_value=(123, "stub.tmp"))
+@patch("convert_to_hosts.fetch_rules")
+@patch("convert_to_hosts.load_config")
+@patch("pathlib.Path.replace")
+@patch("convert_to_hosts.os.fdopen", new_callable=mock_open)
+def test_main_publishes_all_domains_from_one_hosts_line(
+    mock_file: MagicMock,
+    mock_replace: MagicMock,
+    mock_load_config: MagicMock,
+    mock_fetch_rules: MagicMock,
+    mock_mkstemp: MagicMock,
+    mock_fchmod: MagicMock,
+) -> None:
+    """One hosts line with two domains must publish both domains."""
+    mock_load_config.return_value = ["https://example.com/hosts.txt"]
+    mock_fetch_rules.return_value = (
+        ["0.0.0.0 a.example.com b.example.com"],
+        0.1,
+    )
+
+    convert_to_hosts.main()
+
+    written_text = "".join(call.args[0] for call in mock_file().write.call_args_list)
+    assert "0.0.0.0 a.example.com" in written_text
+    assert "0.0.0.0 b.example.com" in written_text
+
+
 def test_load_config_reads_urls(tmp_path: Path) -> None:
     """Reads URL list from a valid config.toml (no fallback needed)."""
     config = tmp_path / "config.toml"
@@ -577,21 +605,26 @@ def test_main_no_sources_exits_before_conversion(
     mock_file.assert_not_called()
 
 
-# Parameterized tests for extract_domain validation
+# Parameterized tests for extract_domains validation
 @pytest.mark.parametrize(
     "rule, expected",
     [
-        ("||example.com^", "example.com"),
-        ("||example.com^$third-party", "example.com"),
-        ("||example.com^  # comment", "example.com"),
-        ("||Sub.DomAIN.ExAmPlE.cOm^", "sub.domain.example.com"),
-        ("0.0.0.0 example.com", "example.com"),
-        ("example.com", "example.com"),
+        ("||example.com^", ["example.com"]),
+        ("||example.com^$third-party", ["example.com"]),
+        ("||example.com^  # comment", ["example.com"]),
+        ("||Sub.DomAIN.ExAmPlE.cOm^", ["sub.domain.example.com"]),
+        ("0.0.0.0 example.com", ["example.com"]),
+        ("0.0.0.0 a.example.com b.example.com", ["a.example.com", "b.example.com"]),
+        (
+            "0.0.0.0 good.example.com bad_host also.example.com",
+            ["good.example.com", "also.example.com"],
+        ),
+        ("example.com", ["example.com"]),
     ],
 )
-def test_extract_domain_valid(rule: str, expected: str) -> None:
+def test_extract_domains_valid(rule: str, expected: list[str]) -> None:
     """Test extraction of valid domains from documented input formats."""
-    assert convert_to_hosts.extract_domain(rule) == expected
+    assert convert_to_hosts.extract_domains(rule) == expected
 
 
 @pytest.mark.parametrize(
@@ -606,9 +639,9 @@ def test_extract_domain_valid(rule: str, expected: str) -> None:
         "||example.com.^",
     ],
 )
-def test_extract_domain_invalid(rule: str) -> None:
-    """Test that invalid/unsupported Adblock rules return None."""
-    assert convert_to_hosts.extract_domain(rule) is None
+def test_extract_domains_invalid(rule: str) -> None:
+    """Test that invalid/unsupported Adblock rules return no domains."""
+    assert convert_to_hosts.extract_domains(rule) == []
 
 
 def test_write_output_direct(tmp_path: Path) -> None:

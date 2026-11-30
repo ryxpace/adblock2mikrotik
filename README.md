@@ -165,6 +165,8 @@ docker run --rm --user $(id -u):$(id -g) \
 
 You can use any blocklist in AdBlock (`||domain.com^`), hosts (`0.0.0.0 domain.com`), or domain-only (`domain.com`) format.
 
+A hosts line may contain several domains; each valid domain is added.
+
 For more Hagezi lists, visit the [Hagezi DNS blocklists repository](https://github.com/hagezi/dns-blocklists).
 
 ## Development
