@@ -1,0 +1,8 @@
+{
+  // CI lints after `uv sync`, so exclude the venv from the **/*.md glob.
+  "ignores": ["**/.venv/**"],
+  "config": {
+    // MD013 off: README tables and long URLs cannot fit the default 80 cols.
+    "MD013": false
+  }
+}
